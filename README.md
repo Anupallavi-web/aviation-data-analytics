@@ -4,11 +4,20 @@
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python app.py            # open http://127.0.0.1:8000
+streamlit run streamlit_app.py  # open the local Streamlit URL shown in the terminal
 pytest -q tests          # API/ML tests
 ```
 First launch generates a **SYNTHETIC** 20,000-row dataset (data/flights.csv). The UI flags this. Upload real data
 (columns listed in the Data Explorer) to replace it, then click *Train all models*.
+
+The original FastAPI interface is also available with `python app.py` at
+http://127.0.0.1:8000.
+
+## Deploy on Streamlit Community Cloud
+1. Sign in at https://share.streamlit.io/ with the GitHub account that owns this repository.
+2. Choose **Create app**, select `Anupallavi-web/aviation-data-analytics` and branch `main`.
+3. Set the app file path to `streamlit_app.py`, then deploy.
+4. Streamlit Community Cloud will install dependencies from `requirements.txt` and provide a shareable `*.streamlit.app` URL.
 
 ## What is real vs simulated
 | Component | Status |
