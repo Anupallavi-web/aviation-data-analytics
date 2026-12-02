@@ -193,20 +193,23 @@ def show_prediction(df, task):
 
 def show_pipeline():
     st.title("Processing Pipeline")
-    st.info("Uses Hadoop's real local MapReduce runner through WSL when installed; otherwise it falls back to the local mapper/reducer simulation. Local mode is not a distributed cluster.")
-    if st.button("Run MapReduce"):
+    st.info("Runs Hadoop Streaming with HDFS input/output and YARN through WSL after the single-node cluster is started. Without Hadoop, this page uses the local simulation; Streamlit Cloud cannot access your computer's WSL cluster.")
+    if st.button("Run Hadoop MapReduce"):
         try:
             result = run_local.run(D.DATA)
             st.write(f"Mode: {result['mode']}")
             st.write(f"Hadoop binary found: {result['hadoop_binary_found']}")
             st.write(f"Runtime: {result['seconds']} seconds")
             st.write(f"Output groups: {result['output_groups']}")
+            if result.get("hdfs_input_path"):
+                st.write(f"HDFS input: `{result['hdfs_input_path']}`")
+                st.write(f"HDFS output: `{result['hdfs_output_path']}`")
             if result["stderr"]:
                 st.error(result["stderr"])
             st.dataframe(pd.DataFrame(result["sample"],
                                       columns=["Airline | Origin | Month", "Delayed, cancelled, flights"]),
                          width="stretch")
-        except (OSError, ValueError) as exc:
+        except (OSError, RuntimeError, ValueError) as exc:
             st.error(f"Pipeline failed: {exc}")
 
 

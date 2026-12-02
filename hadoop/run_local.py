@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from hadoop import run_standalone
+from hadoop import run_hdfs_yarn
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,12 +41,15 @@ def _wsl_hadoop(csv_path):
     command = (
         f"{setup.split('; command -v hadoop')[0]}; "
         f"cd {shlex.quote(project_dir)} && "
-        f"python3 hadoop/run_standalone.py {shlex.quote(input_path)}"
+        f"python3 hadoop/run_hdfs_yarn.py {shlex.quote(input_path)}"
     )
-    result = subprocess.run(
-        [wsl, "--exec", "bash", "-lc", command],
-        capture_output=True, text=True, cwd=ROOT, timeout=600,
-    )
+    try:
+        result = subprocess.run(
+            [wsl, "--exec", "bash", "-lc", command],
+            capture_output=True, text=True, cwd=ROOT, timeout=600,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Hadoop HDFS/YARN job timed out after 600 seconds.") from exc
     if result.returncode:
         raise RuntimeError(f"WSL Hadoop Streaming failed:\n{result.stderr[-4000:]}")
     try:
@@ -61,7 +64,7 @@ def run(csv_path="data/flights.csv"):
         if result is not None:
             return result
     elif os.environ.get("HADOOP_HOME") or shutil.which("hadoop"):
-        return run_standalone.run(csv_path)
+        return run_hdfs_yarn.run(csv_path)
 
     started = time.time()
     csv_path = csv_path if os.path.isabs(csv_path) else os.path.join(ROOT, csv_path)
