@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/flights.csv
+data/meta.json
+models/*.joblib
+models/metrics.json

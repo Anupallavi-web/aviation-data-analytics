@@ -1,0 +1,23 @@
+# Aviation Data Analytics: Hadoop Ecosystem Approach to Predictive Analytics
+
+## Run
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python app.py            # open http://127.0.0.1:8000
+pytest -q tests          # API/ML tests
+```
+First launch generates a **SYNTHETIC** 20,000-row dataset (data/flights.csv). The UI flags this. Upload real data
+(columns listed in the Data Explorer) to replace it, then click *Train all models*.
+
+## What is real vs simulated
+| Component | Status |
+|---|---|
+| ML (LogReg, RandomForest, XGBoost if installed), temporal split, leakage controls | Real, runs on your data |
+| Forecasting, anomaly detection, dashboards | Real |
+| MapReduce | Mapper/reducer are real Hadoop Streaming scripts, run via LOCAL PIPE = **simulation** |
+| HDFS / Hive / Spark | Scripts in `hadoop/` (run_job.sh, hive/ddl.sql). **Not executed by the app**; need a cluster |
+| SHAP, PostgreSQL, JWT auth, PDF reports, admin module | Not yet implemented |
+| "Contributing factors" | Occlusion method, not SHAP |
+
+Metrics are produced by `models/metrics.json` after training. Synthetic-data results say nothing about real aviation.

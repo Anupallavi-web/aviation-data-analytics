@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aviation Data Analytics</title>
+<script src="/frontend/plotly.min.js?v=2"></script>
+<style>
+:root{--bg:#0a1428;--panel:#111f3a;--line:#223557;--tx:#e8eefc;--mu:#8fa3c7;--ac:#4aa3ff}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx);display:flex;min-height:100vh}
+nav{width:230px;background:#07101f;border-right:1px solid var(--line);padding:16px 0;flex-shrink:0}
+nav h1{font-size:14px;letter-spacing:.12em;padding:0 18px 14px;color:var(--ac)}
+nav a{display:block;padding:10px 18px;color:var(--mu);cursor:pointer;font-size:14px;border-left:3px solid transparent}
+nav a.on,nav a:hover{color:#fff;background:var(--panel);border-left-color:var(--ac)}
+main{flex:1;padding:24px;overflow:auto;min-width:0}h2{margin:0 0 4px}.sub{color:var(--mu);font-size:13px;margin-bottom:18px}
+.banner{background:#4a3410;border:1px solid #b7791f;color:#fbd38d;padding:8px 12px;border-radius:6px;font-size:13px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}.kpi b{font-size:26px;display:block}.kpi span{color:var(--mu);font-size:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}input,select{width:100%;padding:8px;background:#0a1428;color:var(--tx);border:1px solid var(--line);border-radius:5px}
+button{background:var(--ac);color:#04101f;border:0;padding:9px 16px;border-radius:5px;font-weight:600;cursor:pointer;margin:10px 8px 0 0}button:disabled{opacity:.5}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mu)}
+.err{color:#fc8181}.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-weight:700}.wrap{overflow-x:auto}pre{white-space:pre-wrap;font-size:12px;color:var(--mu)}
+</style></head><body>
+<nav><h1>AVIATION ANALYTICS</h1><div id="menu"></div></nav><main id="m">Loading…</main>
+<script>
+const P={ov:'Executive Overview',ex:'Data Explorer',pipe:'Processing Pipeline',delay:'Delay Prediction',canc:'Cancellation Risk',fc:'Demand Forecast',ap:'Airport Performance',an:'Anomaly Detection',mod:'Model Training & Evaluation'};
+const L={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#e8eefc'},margin:{t:30,l:50,r:20,b:40},xaxis:{gridcolor:'#223557'},yaxis:{gridcolor:'#223557'}};
+const $=id=>document.getElementById(id);let OPT=null,SYN=false;
+async function api(u,o){const r=await fetch(u,o);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail?(typeof j.detail=='string'?j.detail:JSON.stringify(j.detail)):r.statusText);return j}
+const pct=x=>(x*100).toFixed(1)+'%',head=(t,s)=>`<h2>${t}</h2><div class="sub">${s}</div>`;
+function tbl(cols,rows){return `<div class="wrap"><table><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${typeof v=='number'?+v.toFixed(3):v??''}</td>`).join('')}</tr>`).join('')}</table></div>`}
+async function go(k){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.k==k));$('m').innerHTML='Loading…';
+ try{await V[k]()}catch(e){$('m').innerHTML=`<div class="card err">Error: ${e.message}</div>`}}
+function form(task){return `<div class="card" style="max-width:420px"><label>Airline</label><select id="al">${OPT.airlines.map(a=>`<option>${a}</option>`)}</select>
+<label>Origin</label><select id="or">${OPT.airports.map(a=>`<option>${a}</option>`)}</select><label>Destination</label><select id="de">${OPT.airports.map((a,i)=>`<option ${i==1?'selected':''}>${a}</option>`)}</select>
+<label>Scheduled departure hour (0-23)</label><input id="hr" type="number" value="18" min="0" max="23"><label>Day of week (0=Mon)</label><input id="dw" type="number" value="4" min="0" max="6">
+<label>Month</label><input id="mo" type="number" value="7" min="1" max="12"><label>Weather severity (0-10; synthetic index unless you upload real data)</label><input id="ws" type="number" value="4" step="0.5" min="0" max="10">
+<button onclick="pred('${task}')">Predict</button></div><div id="res" class="card" style="flex:1"></div>`}
+async function pred(t){const b={airline:$('al').value,origin:$('or').value,dest:$('de').value,sched_hour:+$('hr').value,day_of_week:+$('dw').value,month:+$('mo').value,weather_severity:+$('ws').value};
+ $('res').innerHTML='Predicting…';try{const r=await api('/api/predict/'+t,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+ const main=t=='delay'?`<h2>${r.prediction} — ${r.category}</h2>`:`<h2>${r.risk} risk</h2>`;
+ $('res').innerHTML=main+`<div class="sub">Probability <b>${pct(r.probability)}</b> · model ${r.model} · threshold ${r.threshold}</div>`+tbl(['Factor','Value','Effect on probability'],r.factors.map(f=>[f.feature,f.value,(f.effect>0?'+':'')+f.effect]))+
+ `<pre>Factors use occlusion (swap one input for the training baseline). They are not SHAP values.</pre>`+(r.actions?`<h3>Suggested actions</h3><ul>${r.actions.map(a=>`<li>${a}</li>`).join('')}</ul><pre>${r.note}</pre>`:'')}catch(e){$('res').innerHTML=`<span class="err">${e.message}</span>`}}
+const V={
+async ov(){const o=await api('/api/overview');SYN=o.synthetic;$('m').innerHTML=head('Executive Overview','Computed from the loaded dataset')+(o.synthetic?'<div class="banner">SYNTHETIC DATA: generated for demonstration, not real aviation records.</div>':'')+
+ `<div class="grid"><div class="card kpi"><b>${o.flights.toLocaleString()}</b><span>Flights</span></div><div class="card kpi"><b>${o.ontime_pct}%</b><span>On-time (arr delay &lt; 15 min)</span></div><div class="card kpi"><b>${o.cancel_pct}%</b><span>Cancelled</span></div><div class="card kpi"><b>${o.avg_delay} min</b><span>Avg arrival delay</span></div></div>
+ <div class="two"><div class="card"><div id="c1"></div></div><div class="card"><div id="c2"></div></div></div>`;
+ Plotly.newPlot('c1',[{x:o.monthly.m,y:o.monthly.delay,name:'Delay rate',type:'scatter'},{x:o.monthly.m,y:o.monthly.cancel,name:'Cancel rate',type:'scatter'}],{...L,title:'Monthly delay & cancellation rate'});
+ Plotly.newPlot('c2',[{x:o.top_routes.route,y:o.top_routes['mean'],type:'bar',marker:{color:'#4aa3ff'}}],{...L,title:'Most delayed routes'})},
+async ex(){const d=await api('/api/preview');$('m').innerHTML=head('Data Explorer','Upload CSV · validate · clean · download')+
+ `<div class="card"><input type="file" id="f" accept=".csv"><button onclick="up()">Upload & validate</button><a href="/api/download"><button>Download processed CSV</button></a><pre id="rep">Required columns: flight_date, airline, origin, dest, sched_hour, distance, weather_severity, arr_delay, cancelled, passengers</pre></div><br><div class="card">${tbl(d.columns,d.rows)}</div>`},
+async pipe(){$('m').innerHTML=head('Processing Pipeline','MapReduce stage')+`<div class="banner">Runs the real Hadoop Streaming mapper/reducer through a LOCAL pipe. This is a SIMULATION, not a cluster. HDFS, Hive and Spark are not executed by this app (see hadoop/ folder for the cluster scripts).</div><div class="card"><button onclick="runp()">Run MapReduce (local)</button><div id="pr"></div></div>`},
+async delay(){OPT=OPT||await api('/api/options');$('m').innerHTML=head('Flight Delay Prediction','Train models first (Model Training page)')+`<div style="display:flex;gap:12px;flex-wrap:wrap">${form('delay')}</div>`},
+async canc(){OPT=OPT||await api('/api/options');$('m').innerHTML=head('Cancellation Risk','Rare event: expect low recall; see PR metrics honestly')+`<div style="display:flex;gap:12px;flex-wrap:wrap">${form('cancellation')}</div>`},
+async fc(){const f=await api('/api/forecast');$('m').innerHTML=head('Passenger Demand Forecast',f.note)+`<div class="card"><div id="c1"></div></div><br><div class="two"><div class="card"><h3>Held-out metrics</h3>${tbl(['Model','MAE','RMSE','MAPE %'],[['Regression',...Object.values(f.metrics.model)],['Seasonal naive',...Object.values(f.metrics.seasonal_naive)]])}</div><div class="card"><h3>Predicted peak days</h3>${tbl(['Date','Passengers'],Object.entries(f.peaks))}</div></div>`;
+ Plotly.newPlot('c1',[{x:f.history.date,y:f.history.y,name:'History'},{x:f.forecast.date,y:f.forecast.y,name:'Forecast'},{x:f.forecast.date,y:f.forecast.hi,line:{width:0},showlegend:false},{x:f.forecast.date,y:f.forecast.lo,fill:'tonexty',line:{width:0},name:'95% interval'}],{...L,title:'Daily passengers'})},
+async ap(){const a=await api('/api/airports');const t=a.table.filter(r=>r.lat!=null);$('m').innerHTML=head('Airport Performance','Delay rate by origin airport')+`<div class="two"><div class="card"><div id="c1"></div></div><div class="card"><div id="c2"></div></div></div><br><div class="card">${tbl(['Airport','Flights','Delay rate','Cancel rate','Passengers'],a.table.map(r=>[r.origin,r.flights,r.delay,r.cancel,r.pax]))}</div>`;
+ Plotly.newPlot('c1',[{type:'scattergeo',lat:t.map(r=>r.lat),lon:t.map(r=>r.lon),text:t.map(r=>r.origin+' '+pct(r.delay)),marker:{size:t.map(r=>10+r.flights/600),color:t.map(r=>r.delay),colorscale:'YlOrRd',showscale:true}}],{...L,geo:{scope:'asia',center:{lat:21,lon:80},projection:{scale:4},bgcolor:'rgba(0,0,0,0)',landcolor:'#1a2c4d',showland:true,showcountries:true},title:'Delay rate map'});
+ Plotly.newPlot('c2',[{z:a.heat.z,x:a.heat.x,y:a.heat.y,type:'heatmap',colorscale:'YlOrRd'}],{...L,title:'Delay rate by airport × hour'})},
+async an(){const a=await api('/api/anomalies');$('m').innerHTML=head('Anomaly Detection','Isolation Forest on airport-day features + robust z-scores. No ground-truth labels, so results are flags, not accuracy.')+`<div class="card">${tbl(['Airport','Date','Flights','Cancel rate','Avg delay','Pax','Score','Main driver'],a.map(r=>[r.origin,r.date,r.flights,r.cancel_rate,r.avg_delay,r.pax,r.score,r.reason]))}</div>`},
+async mod(){const m=await api('/api/models');$('m').innerHTML=head('Model Training & Evaluation','All numbers come from the last training run. Temporal 70/15/15 split; best model chosen on validation AUC.')+`<div class="card"><button id="tb" onclick="tr()">Train all models</button><span id="ts"></span></div><br><div class="card" id="mt"></div>`;showm(m)}};
+function showm(m){$('mt').innerHTML=m.length?tbl(['Task','Model','Acc','Prec','Recall','F1','ROC-AUC','Thr','Confusion [[TN,FP],[FN,TP]]','Test range','Selected'],m.map(r=>[r.task,r.algorithm,r.accuracy,r.precision,r.recall,r.f1,r.roc_auc,r.threshold,JSON.stringify(r.confusion_matrix),r.test_range.join(' → '),r.selected?'✔':''])):'No models trained yet.'}
+async function tr(){$('tb').disabled=true;$('ts').textContent=' Training… (may take ~1 min)';try{showm(await api('/api/train',{method:'POST'}));$('ts').textContent=' Done.'}catch(e){$('ts').innerHTML=`<span class="err"> ${e.message}</span>`}$('tb').disabled=false}
+async function up(){const f=$('f').files[0];if(!f)return $('rep').textContent='Choose a CSV first.';const fd=new FormData();fd.append('file',f);try{$('rep').textContent=JSON.stringify(await api('/api/upload',{method:'POST',body:fd}),null,1)}catch(e){$('rep').innerHTML=`<span class="err">${e.message}</span>`}}
+async function runp(){$('pr').textContent='Running…';try{const r=await api('/api/pipeline/run',{method:'POST'});$('pr').innerHTML=`<pre>mode: ${r.mode}\nhadoop binary found: ${r.hadoop_binary_found}\nseconds: ${r.seconds}\noutput groups: ${r.output_groups}</pre>`+tbl(['airline|origin|month','delayed,cancelled,flights'],r.sample)}catch(e){$('pr').innerHTML=`<span class="err">${e.message}</span>`}}
+$('menu').innerHTML=Object.entries(P).map(([k,v])=>`<a data-k="${k}" onclick="go('${k}')">${v}</a>`).join('');go('ov');
+</script></body></html>
