@@ -19,6 +19,19 @@ http://127.0.0.1:8000.
 3. Set the app file path to `streamlit_app.py`, then deploy.
 4. Streamlit Community Cloud will install dependencies from `requirements.txt` and provide a shareable `*.streamlit.app` URL.
 
+## Run a real Hadoop job locally (free)
+The Processing Pipeline page detects Hadoop in WSL on Windows and uses Hadoop Streaming's
+real standalone local runner. This executes the Hadoop MapReduce engine, but does not use a
+distributed cluster or HDFS. The public Streamlit Community Cloud app cannot reach Hadoop
+installed on your computer, so its pipeline uses the clearly labeled local simulation.
+
+In WSL Ubuntu, from the project directory, run:
+```bash
+bash hadoop/setup_wsl.sh
+```
+Then use `streamlit run streamlit_app.py` inside WSL, or run the Windows Streamlit app
+after Hadoop is installed in WSL. The pipeline status shows which mode actually ran.
+
 ## What is real vs simulated
 | Component | Status |
 |---|---|

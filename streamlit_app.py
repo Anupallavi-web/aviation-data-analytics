@@ -193,8 +193,8 @@ def show_prediction(df, task):
 
 def show_pipeline():
     st.title("Processing Pipeline")
-    st.warning("This runs the mapper and reducer through a local pipe; it simulates MapReduce and is not a Hadoop cluster run.")
-    if st.button("Run MapReduce simulation"):
+    st.info("Uses Hadoop's real local MapReduce runner through WSL when installed; otherwise it falls back to the local mapper/reducer simulation. Local mode is not a distributed cluster.")
+    if st.button("Run MapReduce"):
         try:
             result = run_local.run(D.DATA)
             st.write(f"Mode: {result['mode']}")
